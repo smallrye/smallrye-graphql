@@ -540,7 +540,7 @@
                     <dependency>
                         <groupId>org.mvnpm</groupId>
                         <artifactId>marked</artifactId>
-                        <version>18.2.1</version>
+                        <version>18.3.0</version>
                     </dependency>
                     <dependency>
                         <groupId>org.mvnpm</groupId>
