@@ -7,6 +7,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
@@ -468,18 +469,8 @@ public class ArgumentHelper extends AbstractHelper {
             String jsonString = JacksonCreator.getObjectMapper(className).writeValueAsString(m);
             Object result = correctComplexObjectFromJsonString(jsonString, field);
 
-            // Set deferred map fields directly via reflection
             if (!deferredMapFields.isEmpty()) {
-                Class<?> resultClass = result.getClass();
-                for (Map.Entry<String, Object> deferred : deferredMapFields.entrySet()) {
-                    try {
-                        java.lang.reflect.Field javaField = findField(resultClass, deferred.getKey());
-                        javaField.setAccessible(true);
-                        javaField.set(result, deferred.getValue());
-                    } catch (NoSuchFieldException | IllegalAccessException e) {
-                        throw new RuntimeException("Failed to set deferred map field: " + deferred.getKey(), e);
-                    }
-                }
+                result = applyDeferredMapFields(result, deferredMapFields);
             }
 
             return invokeTargetFields(result, className, targetValues, dfe);
@@ -688,6 +679,58 @@ public class ArgumentHelper extends AbstractHelper {
         @Override
         public Type[] getActualTypeArguments() {
             return types;
+        }
+    }
+
+    /**
+     * Apply map field values that were deferred during the JSON round-trip (see
+     * {@link #correctComplexObjectFromMap(Map, Field, DataFetchingEnvironment)}).
+     *
+     * Records can not have their (final) fields patched via reflection, so for a record we build
+     * a new instance via its canonical constructor instead, reusing the values Jackson already
+     * bound for every other component.
+     */
+    private Object applyDeferredMapFields(Object result, Map<String, Object> deferredMapFields) {
+        Class<?> resultClass = result.getClass();
+        if (resultClass.isRecord()) {
+            return applyDeferredMapFieldsToRecord(resultClass, result, deferredMapFields);
+        }
+        for (Map.Entry<String, Object> deferred : deferredMapFields.entrySet()) {
+            try {
+                java.lang.reflect.Field javaField = findField(resultClass, deferred.getKey());
+                javaField.setAccessible(true);
+                javaField.set(result, deferred.getValue());
+            } catch (NoSuchFieldException | IllegalAccessException e) {
+                throw new RuntimeException("Failed to set deferred map field: " + deferred.getKey(), e);
+            }
+        }
+        return result;
+    }
+
+    private Object applyDeferredMapFieldsToRecord(Class<?> resultClass, Object result,
+            Map<String, Object> deferredMapFields) {
+        RecordComponent[] components = resultClass.getRecordComponents();
+        Class<?>[] parameterTypes = new Class<?>[components.length];
+        Object[] arguments = new Object[components.length];
+        for (int i = 0; i < components.length; i++) {
+            RecordComponent component = components[i];
+            parameterTypes[i] = component.getType();
+            if (deferredMapFields.containsKey(component.getName())) {
+                arguments[i] = deferredMapFields.get(component.getName());
+            } else {
+                try {
+                    arguments[i] = component.getAccessor().invoke(result);
+                } catch (IllegalAccessException | InvocationTargetException e) {
+                    throw new RuntimeException("Failed to read record component: " + component.getName(), e);
+                }
+            }
+        }
+        try {
+            Constructor<?> canonicalConstructor = resultClass.getDeclaredConstructor(parameterTypes);
+            canonicalConstructor.setAccessible(true);
+            return canonicalConstructor.newInstance(arguments);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Failed to construct " + resultClass.getName() + " with deferred map fields", e);
         }
     }
 
