@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [17, 21, 25]
+        java: [21, 25]
     name: build with jdk ${{matrix.java}}
 
     steps:
@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        java: [21, 25]
+        java: [25]
     name: Quarkus tests
 
     steps:
