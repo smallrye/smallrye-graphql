@@ -12,6 +12,7 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -442,6 +443,7 @@ public class ArgumentHelper extends AbstractHelper {
 
         if (InputFieldsInfo.hasAdaptWithFields(className)) {
             Map<String, Field> adaptingFields = InputFieldsInfo.getAdaptWithFields(className);
+            boolean isRecord = classloadingService.loadClass(className).isRecord();
 
             for (Map.Entry<String, Field> entry : adaptingFields.entrySet()) {
                 String fieldName = entry.getKey();
@@ -450,10 +452,19 @@ public class ArgumentHelper extends AbstractHelper {
                     Field fieldThatShouldAdapt = entry.getValue();
                     Object valueThatAdapted = super.recursiveAdapting(valueThatShouldAdapt, fieldThatShouldAdapt, dfe);
                     if (fieldThatShouldAdapt.hasWrapper() && fieldThatShouldAdapt.getWrapper().isMap()) {
-                        // Defer map fields: remove from the map before JSON round-trip
-                        // so Jackson doesn't try to serialize complex map keys via toString()
+                        // Defer map fields: set the real value aside to apply after the JSON
+                        // round-trip, so Jackson doesn't try to serialize complex map keys via
+                        // toString(). For a record, leave an empty map in its place instead of
+                        // removing the field outright: the canonical constructor already runs once
+                        // during that round-trip, and a null argument there would fail a compact
+                        // constructor that rejects or copies a null map, before
+                        // applyDeferredMapFieldsToRecord gets a chance to substitute the real value.
                         deferredMapFields.put(fieldThatShouldAdapt.getPropertyName(), valueThatAdapted);
-                        m.remove(fieldName);
+                        if (isRecord) {
+                            m.put(fieldName, Collections.emptyMap());
+                        } else {
+                            m.remove(fieldName);
+                        }
                     } else {
                         m.put(fieldName, valueThatAdapted);
                     }

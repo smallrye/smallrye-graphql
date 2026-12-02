@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Objects;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
@@ -23,7 +24,8 @@ class RecordMapInputTest extends ExecutionTestBase {
     @Override
     protected IndexView getIndex() {
         try {
-            return Index.of(RecordMapApi.class, RecordWithMap.class, PojoWithMap.class, Entry.class);
+            return Index.of(RecordMapApi.class, RecordWithMap.class, StrictRecordWithMap.class, PojoWithMap.class,
+                    Entry.class);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -37,6 +39,11 @@ class RecordMapInputTest extends ExecutionTestBase {
     @Test
     void pojoWithMapFieldCanBeUsedAsInput() {
         assertEcho("echoPojo", "Joe:a=1,b=2");
+    }
+
+    @Test
+    void recordWithCompactConstructorRejectingNullMapCanBeUsedAsInput() {
+        assertEcho("echoStrictRecord", "Joe:a=1,b=2");
     }
 
     private void assertEcho(String operation, String expected) {
@@ -64,6 +71,11 @@ class RecordMapInputTest extends ExecutionTestBase {
             return command.name + ":" + joinFields(command.fields);
         }
 
+        @Query
+        public String echoStrictRecord(@Name("command") StrictRecordWithMap command) {
+            return command.name() + ":" + joinFields(command.fields());
+        }
+
         private String joinFields(Map<String, String> fields) {
             return fields.entrySet().stream()
                     .sorted(Map.Entry.comparingByKey())
@@ -74,6 +86,12 @@ class RecordMapInputTest extends ExecutionTestBase {
     }
 
     public record RecordWithMap(String name, Map<String, String> fields) {
+    }
+
+    public record StrictRecordWithMap(String name, Map<String, String> fields) {
+        public StrictRecordWithMap {
+            fields = Map.copyOf(Objects.requireNonNull(fields, "fields must not be null"));
+        }
     }
 
     public static class PojoWithMap {
