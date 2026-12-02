@@ -75,7 +75,7 @@ public class TargetTest extends ExecutionTestBase {
             "}";
 
     private static final String TARGET_NUMBER_MUTATION = "mutation {\n" +
-            "  save(input: { title: \"SmallRye\", applyNumber: 42 }) {\n" +
+            "  save(input: { title: \"SmallRye\", number: 42 }) {\n" +
             "    title\n" +
             "    value\n" +
             "  }\n" +

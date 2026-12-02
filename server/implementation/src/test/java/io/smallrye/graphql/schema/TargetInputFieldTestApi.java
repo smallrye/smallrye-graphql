@@ -23,7 +23,7 @@ public class TargetInputFieldTestApi {
 
     @Name("renamed")
     @Description("Target field description")
-    public void apply(@Target TargetType target, Integer value) {
+    public void setValue(@Target TargetType target, Integer value) {
     }
 
     public static class TargetType {
