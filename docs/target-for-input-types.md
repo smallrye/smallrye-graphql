@@ -5,8 +5,10 @@ counterpart for **input** types is `@Target` (`io.smallrye.graphql.api.Target`).
 
 With `@Target`, you can add fields to a GraphQL input type the same way `@Source` adds fields to
 an output type. The annotated parameter receives the input object, and a sibling parameter
-receives the value sent by the client for that field. The method name becomes the input field
-name in the schema (overridable with `@Name`), and `@Description` can be added on the method.
+receives the value sent by the client for that field. The input field name follows the
+mutation naming convention: `setTwitterHandle` becomes `twitterHandle`, while a method
+without a setter-style name keeps its name. Use `@Name` to override the field name and
+`@Description` to document it.
 
 Server-side example:
 
