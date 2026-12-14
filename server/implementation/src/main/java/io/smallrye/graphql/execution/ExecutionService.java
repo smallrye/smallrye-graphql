@@ -191,7 +191,7 @@ public class ExecutionService {
                     executionBuilder.dataLoaderRegistry(dataLoaderRegistry);
                 }
 
-executionInput = executionBuilder.build();
+                executionInput = executionBuilder.build();
                 // Context
                 try {
                     smallRyeContext = SmallRyeContextManager.populateFromExecutionInput(executionInput, queryCache);
