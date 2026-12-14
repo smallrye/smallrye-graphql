@@ -9,6 +9,7 @@ import jakarta.json.JsonObject;
 import org.junit.jupiter.api.Test;
 
 import graphql.language.Document;
+import graphql.schema.DataFetchingEnvironment;
 import io.smallrye.graphql.execution.event.TestEventingService;
 
 /**
@@ -41,6 +42,19 @@ public class ContextTest extends ExecutionTestBase {
         JsonObject data = executeAndGetData(TEST_QUERY);
         Document document = TestEventingService.beforeExecuteContext.unwrap(Document.class);
         assertNotNull(document, "unwrapped document was null");
+
+        TestEventingService.reset();
+    }
+
+    @Test
+    public void testUnwrapDataFetchingEnvironmentAfterExecute() {
+        TestEventingService.reset();
+
+        JsonObject data = executeAndGetData(TEST_QUERY);
+        assertNotNull(data.getJsonObject("testContext"));
+        assertNotNull(TestEventingService.afterExecuteContext, "afterExecute context was null");
+        assertNotNull(TestEventingService.afterExecuteContext.unwrap(DataFetchingEnvironment.class),
+                "unwrapped DataFetchingEnvironment was null in afterExecute");
 
         TestEventingService.reset();
     }
