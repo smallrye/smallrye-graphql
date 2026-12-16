@@ -41,6 +41,7 @@ import graphql.execution.SubscriptionExecutionStrategy;
 import graphql.execution.instrumentation.ChainedInstrumentation;
 import graphql.execution.instrumentation.Instrumentation;
 import graphql.parser.ParserOptions;
+import graphql.schema.DataFetchingEnvironment;
 import graphql.schema.GraphQLSchema;
 import io.smallrye.graphql.bootstrap.DataFetcherFactory;
 import io.smallrye.graphql.execution.context.SmallRyeContext;
@@ -293,17 +294,17 @@ public class ExecutionService {
     /**
      * During execution each field works on a clone of the initial context, and only those clones
      * carry a DataFetchingEnvironment. Copy the latest one back to the initial context so that
-     * afterExecute/errorExecute observers can unwrap it.
+     * afterExecute/errorExecute observers can unwrap it. Always recompute the value from this
+     * request's own execution input (resetting it to null when nothing was fetched), so a stale
+     * DataFetchingEnvironment left on a reused context object can never leak into this request.
      */
     private void copyLatestDataFetchingEnvironment(ExecutionInput executionInput, SmallRyeContext smallRyeContext) {
-        if (executionInput == null || smallRyeContext.getDataFetchingEnvironment() != null) {
-            return;
+        DataFetchingEnvironment latestDataFetchingEnvironment = null;
+        if (executionInput != null
+                && executionInput.getGraphQLContext().get(SmallRyeContextManager.CONTEXT) instanceof SmallRyeContext latest) {
+            latestDataFetchingEnvironment = latest.getDataFetchingEnvironment();
         }
-        Object latestContext = executionInput.getGraphQLContext().get(SmallRyeContextManager.CONTEXT);
-        if (latestContext instanceof SmallRyeContext latest
-                && latest.getDataFetchingEnvironment() != null) {
-            smallRyeContext.setDataFetchingEnvironment(latest.getDataFetchingEnvironment());
-        }
+        smallRyeContext.setDataFetchingEnvironment(latestDataFetchingEnvironment);
     }
 
     private <KEY, VALUE> DataLoaderRegistry getDataLoaderRegistry(List<Operation> operations) {
