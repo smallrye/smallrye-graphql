@@ -41,6 +41,7 @@ import graphql.execution.SubscriptionExecutionStrategy;
 import graphql.execution.instrumentation.ChainedInstrumentation;
 import graphql.execution.instrumentation.Instrumentation;
 import graphql.parser.ParserOptions;
+import graphql.schema.DataFetchingEnvironment;
 import graphql.schema.GraphQLSchema;
 import io.smallrye.graphql.bootstrap.DataFetcherFactory;
 import io.smallrye.graphql.execution.context.SmallRyeContext;
@@ -158,6 +159,7 @@ public class ExecutionService {
         // ExecutionId
         ExecutionId finalExecutionId = ExecutionId.from(executionIdPrefix + executionId.getAndIncrement());
 
+        ExecutionInput executionInput = null;
         try {
             String query = smallRyeContext.getQuery();
             Optional<Map<String, Object>> variables = smallRyeContext.getVariables();
@@ -190,7 +192,7 @@ public class ExecutionService {
                     executionBuilder.dataLoaderRegistry(dataLoaderRegistry);
                 }
 
-                ExecutionInput executionInput = executionBuilder.build();
+                executionInput = executionBuilder.build();
                 // Context
                 try {
                     smallRyeContext = SmallRyeContextManager.populateFromExecutionInput(executionInput, queryCache);
@@ -214,6 +216,7 @@ public class ExecutionService {
                 log.noGraphQLMethodsFound();
             }
         } catch (Throwable t) {
+            copyLatestDataFetchingEnvironment(executionInput, smallRyeContext);
             eventEmitter.fireOnExecuteError(smallRyeContext, t);
             writer.fail(t);
         }
@@ -251,7 +254,7 @@ public class ExecutionService {
 
                     SmallRyeContextManager.restore(smallRyeContext);
 
-                    notifyAndWrite(smallRyeContext, executionResult, writer);
+                    notifyAndWrite(executionInput, smallRyeContext, executionResult, writer);
 
                 }, failure -> {
                     if (failure != null) {
@@ -266,16 +269,18 @@ public class ExecutionService {
             ExecutionResponseWriter writer) {
         try {
             ExecutionResult executionResult = g.execute(executionInput);
-            notifyAndWrite(smallRyeContext, executionResult, writer);
+            notifyAndWrite(executionInput, smallRyeContext, executionResult, writer);
         } catch (Throwable t) {
             writer.fail(t);
         }
     }
 
-    private void notifyAndWrite(SmallRyeContext smallRyeContext,
+    private void notifyAndWrite(ExecutionInput executionInput,
+            SmallRyeContext smallRyeContext,
             ExecutionResult executionResult,
             ExecutionResponseWriter writer) {
         smallRyeContext.setExecutionResult(executionResult);
+        copyLatestDataFetchingEnvironment(executionInput, smallRyeContext);
         // Notify after
         eventEmitter.fireAfterExecute(smallRyeContext);
         ExecutionResponse executionResponse = new ExecutionResponse(smallRyeContext.unwrap(ExecutionResult.class),
@@ -284,6 +289,22 @@ public class ExecutionService {
         logOutput(executionResponse);
 
         writer.write(executionResponse);
+    }
+
+    /**
+     * During execution each field works on a clone of the initial context, and only those clones
+     * carry a DataFetchingEnvironment. Copy the latest one back to the initial context so that
+     * afterExecute/errorExecute observers can unwrap it. Always recompute the value from this
+     * request's own execution input (resetting it to null when nothing was fetched), so a stale
+     * DataFetchingEnvironment left on a reused context object can never leak into this request.
+     */
+    private void copyLatestDataFetchingEnvironment(ExecutionInput executionInput, SmallRyeContext smallRyeContext) {
+        DataFetchingEnvironment latestDataFetchingEnvironment = null;
+        if (executionInput != null
+                && executionInput.getGraphQLContext().get(SmallRyeContextManager.CONTEXT) instanceof SmallRyeContext latest) {
+            latestDataFetchingEnvironment = latest.getDataFetchingEnvironment();
+        }
+        smallRyeContext.setDataFetchingEnvironment(latestDataFetchingEnvironment);
     }
 
     private <KEY, VALUE> DataLoaderRegistry getDataLoaderRegistry(List<Operation> operations) {
