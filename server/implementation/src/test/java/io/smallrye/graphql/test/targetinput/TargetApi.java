@@ -24,7 +24,7 @@ public class TargetApi {
         input.value = "target:" + input.title + ":" + value;
     }
 
-    public void applyNumber(@Target TargetInput input, Integer number) {
+    public void setNumber(@Target TargetInput input, Integer number) {
         input.value = "number:" + number;
     }
 
