@@ -219,6 +219,12 @@ public class ExecutionService {
             copyLatestDataFetchingEnvironment(executionInput, smallRyeContext);
             eventEmitter.fireOnExecuteError(smallRyeContext, t);
             writer.fail(t);
+        } finally {
+            // The request no longer runs on this thread once execute() returns:
+            // sync execution is done, and the async callback restores the
+            // context on whichever thread completes it. Do not leave this
+            // request's context behind for the next user of this thread.
+            SmallRyeContextManager.clearCurrentSmallRyeContext();
         }
     }
 
@@ -251,14 +257,20 @@ public class ExecutionService {
         Uni.createFrom().completionStage(() -> graphQL.executeAsync(executionInput))
 
                 .subscribe().with(executionResult -> {
+                    try {
+                        SmallRyeContextManager.restore(smallRyeContext);
 
-                    SmallRyeContextManager.restore(smallRyeContext);
-
-                    notifyAndWrite(executionInput, smallRyeContext, executionResult, writer);
-
+                        notifyAndWrite(executionInput, smallRyeContext, executionResult, writer);
+                    } finally {
+                        SmallRyeContextManager.clearCurrentSmallRyeContext();
+                    }
                 }, failure -> {
-                    if (failure != null) {
-                        writer.fail(failure);
+                    try {
+                        if (failure != null) {
+                            writer.fail(failure);
+                        }
+                    } finally {
+                        SmallRyeContextManager.clearCurrentSmallRyeContext();
                     }
                 });
     }
