@@ -3,13 +3,20 @@ package io.smallrye.graphql.execution;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.json.Json;
 import jakarta.json.JsonObject;
 
 import org.junit.jupiter.api.Test;
 
 import graphql.language.Document;
 import graphql.schema.DataFetchingEnvironment;
+import io.smallrye.graphql.execution.context.SmallRyeContext;
+import io.smallrye.graphql.execution.context.SmallRyeContextManager;
 import io.smallrye.graphql.execution.event.TestEventingService;
 
 /**
@@ -57,6 +64,36 @@ public class ContextTest extends ExecutionTestBase {
                 "unwrapped DataFetchingEnvironment was null in afterExecute");
 
         TestEventingService.reset();
+    }
+
+    @Test
+    public void testFromInitialRequestDoesNotReusePreviousContext() {
+        try {
+            SmallRyeContext first = SmallRyeContextManager.fromInitialRequest(
+                    Json.createObjectBuilder().add("query", "{ first }").build());
+            first.setExecutionId("first");
+            first.addExtension("key", "value");
+
+            // Simulate a dangling ThreadLocal left behind on a pooled thread:
+            // the next request must not inherit the previous one's state.
+            SmallRyeContext second = SmallRyeContextManager.fromInitialRequest(
+                    Json.createObjectBuilder().add("query", "{ second }").build());
+
+            assertNotSame(first, second);
+            assertSame(second, SmallRyeContextManager.getCurrentSmallRyeContext());
+            assertNull(second.getExecutionId());
+            assertTrue(second.getAddedExtensions().isEmpty());
+        } finally {
+            SmallRyeContextManager.clearCurrentSmallRyeContext();
+        }
+    }
+
+    @Test
+    public void testContextClearedAfterExecute() {
+        executeAndGetData(TEST_QUERY);
+
+        assertNull(SmallRyeContextManager.getCurrentSmallRyeContext(),
+                "context should be cleared once the request is done");
     }
 
     private static final String TEST_QUERY = "{\n" +
