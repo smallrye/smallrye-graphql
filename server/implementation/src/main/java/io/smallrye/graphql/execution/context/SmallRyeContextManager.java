@@ -73,11 +73,10 @@ public class SmallRyeContextManager {
      * @return the initial context
      */
     public static SmallRyeContext fromInitialRequest(JsonObject request) {
-
-        SmallRyeContext smallRyeContext = getCurrentSmallRyeContext();
-        if (smallRyeContext == null) {
-            smallRyeContext = new SmallRyeContext(SmallRyeContextManager.class.getName());
-        }
+        // Always start from a fresh context: reusing whatever a previous request
+        // left in the ThreadLocal would carry its request-scoped state (added
+        // extensions, execution result, ...) into this unrelated request.
+        SmallRyeContext smallRyeContext = new SmallRyeContext(SmallRyeContextManager.class.getName());
 
         smallRyeContext.setRequest(request);
         smallRyeContext.setOperationName(getOperationName(request));
