@@ -403,7 +403,7 @@ public class OperationCreator extends ModelCreator {
                 Annotations.JAKARTA_JSONB_PROPERTY,
                 Annotations.JAVAX_JSONB_PROPERTY,
                 Annotations.JACKSON_PROPERTY)
-                .orElse(methodInfo.name());
+                .orElseGet(() -> MethodHelper.getPropertyName(Direction.IN, methodInfo.name()));
     }
 
     private static DotName getOperationAnnotation(OperationType operationType) {
