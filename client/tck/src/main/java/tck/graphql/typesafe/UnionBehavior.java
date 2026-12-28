@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.BDDAssertions.then;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import jakarta.json.bind.annotation.JsonbSubtype;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
@@ -12,7 +15,9 @@ import org.eclipse.microprofile.graphql.Type;
 import org.junit.jupiter.api.Test;
 
 import io.smallrye.graphql.api.Union;
+import io.smallrye.graphql.client.typesafe.api.ErrorOr;
 import io.smallrye.graphql.client.typesafe.api.GraphQLClientApi;
+import io.smallrye.graphql.client.typesafe.api.TypesafeResponse;
 
 class UnionBehavior {
     private final TypesafeGraphQLClientFixture fixture = TypesafeGraphQLClientFixture.load();
@@ -117,7 +122,8 @@ class UnionBehavior {
                 "... on SuperHeroNotFound {message}} }");
         then(fixture.variables()).isEqualTo("{'name':'Expect the unexpected'}");
         then(throwable).isInstanceOf(RuntimeException.class)
-                .hasMessage("SRGQLDC035010: Cannot instantiate UnexpectedType");
+                .hasMessage("SRGQLDC035013: Cannot instantiate UnexpectedType: it is not declared as a @JsonbSubtype of "
+                        + SuperHeroResponse.class.getName());
     }
 
     @Test
@@ -163,5 +169,198 @@ class UnionBehavior {
         then(response.get(1)).isInstanceOf(Data.class);
         then(((Data) response.get(1)).getData()).isEqualTo("Agility");
         then(response.get(2)).isInstanceOf(Hidden.class);
+    }
+
+    private static final String HERO = "{'__typename':'SuperHero','name':'Spider-Man'}";
+    private static final String UNKNOWN = "{'__typename':'UnexpectedType'}";
+
+    static class Team {
+        String name;
+        SuperHeroResponse leader;
+        List<SuperHeroResponse> members;
+    }
+
+    @GraphQLClientApi
+    interface UnknownSubtypeApi {
+        SuperHeroResponse find();
+
+        Optional<SuperHeroResponse> findOptional();
+
+        ErrorOr<SuperHeroResponse> findErrorOr();
+
+        TypesafeResponse<SuperHeroResponse> findResponse();
+
+        List<SuperHeroResponse> list();
+
+        Set<SuperHeroResponse> set();
+
+        SuperHeroResponse[] array();
+
+        List<List<SuperHeroResponse>> nestedList();
+
+        List<Optional<SuperHeroResponse>> optionalList();
+
+        List<ErrorOr<SuperHeroResponse>> errorOrList();
+
+        Map<String, SuperHeroResponse> map();
+
+        Team team();
+    }
+
+    private UnknownSubtypeApi ignoringApi() {
+        return fixture.builder().ignoreUnknownSubtypes(true).build(UnknownSubtypeApi.class);
+    }
+
+    private static void thenSpiderMan(Object actual) {
+        then(actual).isInstanceOf(SuperHero.class);
+        then(((SuperHero) actual).getName()).isEqualTo("Spider-Man");
+    }
+
+    @Test
+    void shouldFailOnUnknownSubtypeInListByDefault() {
+        fixture.returnsData("'list':[" + HERO + "," + UNKNOWN + "]");
+        var api = fixture.build(UnknownSubtypeApi.class);
+
+        var throwable = catchThrowable(api::list);
+
+        then(throwable).hasMessageStartingWith("SRGQLDC035013: Cannot instantiate UnexpectedType");
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeAsNull() {
+        fixture.returnsData("'find':" + UNKNOWN);
+
+        then(ignoringApi().find()).isNull();
+    }
+
+    @Test
+    void shouldStillReadKnownSubtypeWhenIgnoringUnknown() {
+        fixture.returnsData("'find':" + HERO);
+
+        thenSpiderMan(ignoringApi().find());
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeAsEmptyOptional() {
+        fixture.returnsData("'findOptional':" + UNKNOWN);
+
+        then(ignoringApi().findOptional()).isEmpty();
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeInErrorOr() {
+        fixture.returnsData("'findErrorOr':" + UNKNOWN);
+
+        var response = ignoringApi().findErrorOr();
+
+        then(response.hasErrors()).isFalse();
+        then(response.get()).isNull();
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeInTypesafeResponse() {
+        fixture.withHeaders(Map.of());
+        fixture.returnsData("'findResponse':" + UNKNOWN);
+
+        var response = ignoringApi().findResponse();
+
+        then(response.hasErrors()).isFalse();
+        then(response.get()).isNull();
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfList() {
+        fixture.returnsData("'list':[" + UNKNOWN + "," + HERO + "," + UNKNOWN + "]");
+
+        var response = ignoringApi().list();
+
+        then(response).hasSize(1);
+        thenSpiderMan(response.get(0));
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfSet() {
+        fixture.returnsData("'set':[" + UNKNOWN + "," + HERO + "]");
+
+        var response = ignoringApi().set();
+
+        then(response).hasSize(1);
+        thenSpiderMan(response.iterator().next());
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfArray() {
+        fixture.returnsData("'array':[" + UNKNOWN + "," + HERO + "]");
+
+        var response = ignoringApi().array();
+
+        then(response).hasSize(1);
+        thenSpiderMan(response[0]);
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfNestedList() {
+        fixture.returnsData("'nestedList':[[" + UNKNOWN + "],[" + HERO + "," + UNKNOWN + "]]");
+
+        var response = ignoringApi().nestedList();
+
+        then(response).hasSize(2);
+        then(response.get(0)).isEmpty();
+        then(response.get(1)).hasSize(1);
+        thenSpiderMan(response.get(1).get(0));
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfListOfOptional() {
+        fixture.returnsData("'optionalList':[" + UNKNOWN + "," + HERO + "]");
+
+        var response = ignoringApi().optionalList();
+
+        then(response).hasSize(1);
+        thenSpiderMan(response.get(0).orElseThrow());
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfListOfErrorOr() {
+        fixture.returnsData("'errorOrList':[" + UNKNOWN + "," + HERO + "]");
+
+        var response = ignoringApi().errorOrList();
+
+        then(response).hasSize(1);
+        thenSpiderMan(response.get(0).get());
+    }
+
+    @Test
+    void shouldKeepNullInListWhenIgnoringUnknownSubtypes() {
+        fixture.returnsData("'list':[null," + UNKNOWN + "," + HERO + "]");
+
+        var response = ignoringApi().list();
+
+        then(response).hasSize(2);
+        then(response.get(0)).isNull();
+        thenSpiderMan(response.get(1));
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeAsMapValue() {
+        fixture.returnsData("'map':[{'key':'a','value':" + HERO + "},{'key':'b','value':" + UNKNOWN + "}]");
+
+        var response = ignoringApi().map();
+
+        then(response).hasSize(2);
+        thenSpiderMan(response.get("a"));
+        then(response.get("b")).isNull();
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeInNestedFields() {
+        fixture.returnsData("'team':{'name':'Avengers','leader':" + UNKNOWN + ",'members':[" + UNKNOWN + "," + HERO + "]}");
+
+        var response = ignoringApi().team();
+
+        then(response.name).isEqualTo("Avengers");
+        then(response.leader).isNull();
+        then(response.members).hasSize(1);
+        thenSpiderMan(response.members.get(0));
     }
 }

@@ -21,11 +21,13 @@ class JsonMapReader extends Reader<ArrayNode> {
     private final TypeInfo keyType;
     // type of values expected to be present in the map
     private final TypeInfo valueType;
+    private final boolean ignoreUnknownSubtypes;
 
-    JsonMapReader(TypeInfo type, Location location, ArrayNode value, FieldInfo field) {
+    JsonMapReader(TypeInfo type, Location location, ArrayNode value, FieldInfo field, boolean ignoreUnknownSubtypes) {
         super(type, location, value, field);
         this.keyType = type.getKeyType();
         this.valueType = type.getValueType();
+        this.ignoreUnknownSubtypes = ignoreUnknownSubtypes;
     }
 
     @Override
@@ -46,9 +48,10 @@ class JsonMapReader extends Reader<ArrayNode> {
                 throw new InvalidResponseException("unexpected null value at " + keyLocation);
             }
 
-            Object keyDeserialized = JsonReader.readJson(keyLocation, keyType, keyJson, field);
+            Object keyDeserialized = JsonReader.readJson(keyLocation, keyType, keyJson, field, ignoreUnknownSubtypes);
             Object valueDeserialized = JsonReader.readJson(valueLocation, valueType,
-                    valueJson != null ? valueJson : tools.jackson.databind.node.NullNode.getInstance(), field);
+                    valueJson != null ? valueJson : tools.jackson.databind.node.NullNode.getInstance(), field,
+                    ignoreUnknownSubtypes);
 
             result.put(keyDeserialized, valueDeserialized);
         }

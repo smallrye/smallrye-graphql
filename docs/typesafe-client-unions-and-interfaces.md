@@ -158,3 +158,26 @@ interface InterfaceApi {
     List<SearchResult> all();
 }
 ```
+
+Unknown subtypes
+================
+
+By default, the client throws an exception if the response contains an object with a `__typename` that is not
+declared as a `@JsonbSubtype`. So all types that the service may return have to be declared, even those you are not
+interested in, and a client breaks when the service adds a new type.
+
+You can tell the client to ignore these objects instead:
+
+```java
+SuperHeroApi api = TypesafeGraphQLClientBuilder.newBuilder()
+    .ignoreUnknownSubtypes(true)
+    .build(SuperHeroApi.class);
+```
+
+or with the config key `CLIENT_NAME/mp-graphql/ignoreUnknownSubtypes=true`.
+
+An object of an unknown type is left out of a `List`, `Set`, or array. Everywhere else, it is `null`, or empty for an
+`Optional`.
+
+Be aware that a wrong type name in your client also goes unnoticed with this option: the objects of that type are
+missing from the result. The client logs the ignored types on the `DEBUG` level.

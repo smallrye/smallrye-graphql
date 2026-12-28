@@ -84,6 +84,16 @@ public interface TypesafeGraphQLClientBuilder {
     TypesafeGraphQLClientBuilder allowUnexpectedResponseFields(boolean value);
 
     /**
+     * What to do with an object in the response, if its type is not declared as a <code>&#64;JsonbSubtype</code> of the
+     * union or interface. By default, this throws an exception. If this is set to <code>true</code>, such an object is
+     * ignored: it is left out of a list or an array, and it is <code>null</code> everywhere else.
+     * <p>
+     * This is useful when only some of the types are of interest, or when the service adds types over time.
+     * Note that a wrong type name in the client also goes unnoticed then.
+     */
+    TypesafeGraphQLClientBuilder ignoreUnknownSubtypes(boolean value);
+
+    /**
      * Maximum time (in milliseconds) allowed between initializing a subscription websocket and receiving
      * a subscription start acknowledgement from the server.
      */
