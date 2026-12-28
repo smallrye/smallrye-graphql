@@ -6,6 +6,8 @@ import static io.smallrye.graphql.client.impl.typesafe.json.JsonUtils.toMap;
 
 import java.util.Map;
 
+import org.jboss.logging.Logger;
+
 import io.smallrye.graphql.client.InvalidResponseException;
 import io.smallrye.graphql.client.impl.SmallRyeGraphQLClientMessages;
 import io.smallrye.graphql.client.impl.typesafe.reflection.FieldInfo;
@@ -14,8 +16,28 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 class JsonObjectReader extends Reader<ObjectNode> {
-    JsonObjectReader(TypeInfo type, Location location, ObjectNode value, FieldInfo field) {
+    private static final Logger log = Logger.getLogger(JsonObjectReader.class);
+
+    private final boolean ignoreUnknownSubtypes;
+
+    JsonObjectReader(TypeInfo type, Location location, ObjectNode value, FieldInfo field, boolean ignoreUnknownSubtypes) {
         super(type, location, value, field);
+        this.ignoreUnknownSubtypes = ignoreUnknownSubtypes;
+    }
+
+    /**
+     * Is this value an object of a union or interface type, but with a <code>__typename</code> that is not declared there?
+     */
+    static boolean isUnknownSubtype(TypeInfo type, JsonNode value) {
+        while (type.isOptional() || type.isErrorOr())
+            type = type.getItemType();
+        if (!value.isObject() || !(type.isUnion() || type.isInterface()) || type.isCollection() || type.isMap())
+            return false;
+        JsonNode typename = value.get("__typename");
+        if (typename == null || type.subtype(typename.asText()).isPresent())
+            return false;
+        log.debugf("ignoring %s: it is not a known subtype of %s", typename.asText(), type.getTypeName());
+        return true;
     }
 
     @Override
@@ -28,7 +50,11 @@ class JsonObjectReader extends Reader<ObjectNode> {
 
     private Object readObject() {
         if (type.isUnion() || type.isInterface()) {
-            var subtype = type.subtype(value.get("__typename").asText());
+            if (ignoreUnknownSubtypes && isUnknownSubtype(type, value))
+                return null;
+            String typename = value.get("__typename").asText();
+            var subtype = type.subtype(typename)
+                    .orElseThrow(() -> SmallRyeGraphQLClientMessages.msg.unknownSubtype(typename, type.getTypeName()));
             var instance = subtype.newInstance(new Object[0]);
             subtype.fields().forEach(field -> {
                 Object fieldValue = buildValue(location, value, field);
@@ -69,6 +95,6 @@ class JsonObjectReader extends Reader<ObjectNode> {
                 throw new InvalidResponseException("missing " + fieldLocation);
             return null;
         }
-        return readJson(fieldLocation, field.getType(), jsonFieldValue, field);
+        return readJson(fieldLocation, field.getType(), jsonFieldValue, field, ignoreUnknownSubtypes);
     }
 }

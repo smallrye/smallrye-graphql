@@ -147,6 +147,12 @@ public class GraphQLClientConfiguration {
      */
     private Boolean allowUnexpectedResponseFields;
 
+    /**
+     * If true, an object in the response is ignored if its type is not declared as a subtype of the union or interface,
+     * instead of throwing an error. Only used by typesafe clients.
+     */
+    private Boolean ignoreUnknownSubtypes;
+
     public String getUrl() {
         return url;
     }
@@ -307,6 +313,14 @@ public class GraphQLClientConfiguration {
         this.allowUnexpectedResponseFields = allowUnexpectedResponseFields;
     }
 
+    public Boolean getIgnoreUnknownSubtypes() {
+        return ignoreUnknownSubtypes;
+    }
+
+    public void setIgnoreUnknownSubtypes(Boolean ignoreUnknownSubtypes) {
+        this.ignoreUnknownSubtypes = ignoreUnknownSubtypes;
+    }
+
     public Object getTlsKeyStoreOptions() {
         return tlsKeyStoreOptions;
     }
@@ -442,6 +456,9 @@ public class GraphQLClientConfiguration {
         }
         if (other.allowUnexpectedResponseFields != null) {
             this.allowUnexpectedResponseFields = other.allowUnexpectedResponseFields;
+        }
+        if (other.ignoreUnknownSubtypes != null) {
+            this.ignoreUnknownSubtypes = other.ignoreUnknownSubtypes;
         }
         if (other.tlsKeyStoreOptions != null) {
             this.tlsKeyStoreOptions = other.tlsKeyStoreOptions;

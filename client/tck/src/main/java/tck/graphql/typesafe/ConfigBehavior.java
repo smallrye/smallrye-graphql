@@ -7,6 +7,7 @@ import static tck.graphql.typesafe.TypesafeGraphQLClientFixture.withBasicAuth;
 import static tck.graphql.typesafe.TypesafeGraphQLClientFixture.withConfig;
 
 import java.net.URI;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
@@ -147,4 +148,19 @@ class ConfigBehavior {
 
     private static final String DUMMY_ENDPOINT = "http://dummy-configured-endpoint";
     private static final URI DUMMY_ENDPOINT_URI = URI.create(DUMMY_ENDPOINT);
+
+    @GraphQLClientApi
+    interface UnionApi {
+        List<UnionBehavior.SuperHeroResponse> list();
+    }
+
+    @Test
+    void shouldLoadIgnoreUnknownSubtypesConfig() {
+        withConfig(UnionApi.class.getName() + "/mp-graphql/ignoreUnknownSubtypes", "true", () -> {
+            fixture.returnsData("'list':[{'__typename':'UnexpectedType'},{'__typename':'SuperHero','name':'Spider-Man'}]");
+            UnionApi api = fixture.build(UnionApi.class);
+
+            then(api.list()).hasSize(1);
+        });
+    }
 }

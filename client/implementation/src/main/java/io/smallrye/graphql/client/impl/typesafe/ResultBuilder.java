@@ -30,12 +30,14 @@ public class ResultBuilder {
     private final String responseString;
     private final Integer statusCode;
     private final String statusMessage;
+    private final boolean ignoreUnknownSubtypes;
     private ObjectNode data;
     private ObjectNode extensions;
     private Map<String, List<String>> transportMeta;
 
-    public ResultBuilder(MethodInvocation method, String responseString, boolean allowUnexpectedResponseFields) {
-        this(method, responseString, null, null, null, allowUnexpectedResponseFields);
+    public ResultBuilder(MethodInvocation method, String responseString, boolean allowUnexpectedResponseFields,
+            boolean ignoreUnknownSubtypes) {
+        this(method, responseString, null, null, null, allowUnexpectedResponseFields, ignoreUnknownSubtypes);
     }
 
     public ResultBuilder(MethodInvocation method,
@@ -43,12 +45,14 @@ public class ResultBuilder {
             Integer statusCode,
             String statusMessage,
             Map<String, List<String>> transportMeta,
-            boolean allowUnexpectedResponseFields) {
+            boolean allowUnexpectedResponseFields,
+            boolean ignoreUnknownSubtypes) {
         this.method = method;
         this.statusCode = statusCode;
         this.statusMessage = statusMessage;
         this.responseString = responseString;
         this.transportMeta = transportMeta;
+        this.ignoreUnknownSubtypes = ignoreUnknownSubtypes;
         this.response = ResponseReader.parseGraphQLResponse(responseString, allowUnexpectedResponseFields);
     }
 
@@ -70,7 +74,8 @@ public class ResultBuilder {
                     method.toString(),
                     method.getReturnType(),
                     value,
-                    null);
+                    null,
+                    ignoreUnknownSubtypes);
             result = TypesafeResponse.withTransportMetaAndExtensions((TypesafeResponse<?>) result,
                     transportMeta,
                     extensions);
@@ -79,7 +84,8 @@ public class ResultBuilder {
                     method.toString(),
                     method.getReturnType(),
                     value,
-                    null);
+                    null,
+                    ignoreUnknownSubtypes);
         }
         return result;
     }

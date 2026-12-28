@@ -56,4 +56,7 @@ public interface SmallRyeGraphQLClientMessages {
     @Message(id = 35012, value = "Response body was null")
     InvalidResponseException nullResponseBody();
 
+    @Message(id = 35013, value = "Cannot instantiate %s: it is not declared as a @JsonbSubtype of %s")
+    RuntimeException unknownSubtype(String typename, String parentType);
+
 }

@@ -82,6 +82,7 @@ class VertxTypesafeGraphQLClientProxy {
     private final ClientModel clientModel;
     private final boolean executeSingleOperationsOverWebsocket;
     private final boolean allowUnexpectedResponseFields;
+    private final boolean ignoreUnknownSubtypes;
 
     // Do NOT use this field directly, always retrieve by calling `webSocketHandler()`.
     // When a websocket connection is required, then this is populated with a Uni
@@ -106,7 +107,8 @@ class VertxTypesafeGraphQLClientProxy {
             WebSocketClient webSocketClient,
             List<WebsocketSubprotocol> subprotocols,
             Integer subscriptionInitializationTimeout,
-            boolean allowUnexpectedResponseFields) {
+            boolean allowUnexpectedResponseFields,
+            boolean ignoreUnknownSubtypes) {
         this.api = api;
         this.clientModel = clientModel;
         this.additionalHeaders = additionalHeaders;
@@ -137,6 +139,7 @@ class VertxTypesafeGraphQLClientProxy {
         this.subprotocols = subprotocols;
         this.subscriptionInitializationTimeout = subscriptionInitializationTimeout;
         this.allowUnexpectedResponseFields = allowUnexpectedResponseFields;
+        this.ignoreUnknownSubtypes = ignoreUnknownSubtypes;
     }
 
     Object invoke(MethodInvocation method) {
@@ -178,7 +181,7 @@ class VertxTypesafeGraphQLClientProxy {
         }
         return new ResultBuilder(method, response.bodyAsString(),
                 response.statusCode(), response.statusMessage(), convertHeaders(allHeaders),
-                allowUnexpectedResponseFields).read();
+                allowUnexpectedResponseFields, ignoreUnknownSubtypes).read();
     }
 
     private Uni<Object> executeSingleResultOperationOverHttpAsync(MethodInvocation method, ObjectNode request,
@@ -214,7 +217,7 @@ class VertxTypesafeGraphQLClientProxy {
                             response.statusCode(),
                             response.statusMessage(),
                             convertHeaders(attemptHeaders),
-                            allowUnexpectedResponseFields).read());
+                            allowUnexpectedResponseFields, ignoreUnknownSubtypes).read());
         });
     }
 
@@ -244,7 +247,8 @@ class VertxTypesafeGraphQLClientProxy {
                     }
                 })
                 .onItem().transform(data -> {
-                    Object object = new ResultBuilder(method, data, allowUnexpectedResponseFields).read();
+                    Object object = new ResultBuilder(method, data, allowUnexpectedResponseFields, ignoreUnknownSubtypes)
+                            .read();
                     if (object != null) {
                         return object;
                     } else {
@@ -269,7 +273,8 @@ class VertxTypesafeGraphQLClientProxy {
                     handlerRef.get().cancelMulti(operationId.get());
                 })
                 .onItem().transform(data -> {
-                    Object object = new ResultBuilder(method, data, allowUnexpectedResponseFields).read();
+                    Object object = new ResultBuilder(method, data, allowUnexpectedResponseFields, ignoreUnknownSubtypes)
+                            .read();
                     if (object != null) {
                         return object;
                     } else {

@@ -44,7 +44,6 @@ import org.eclipse.microprofile.graphql.Ignore;
 import org.eclipse.microprofile.graphql.NonNull;
 
 import io.smallrye.graphql.api.Union;
-import io.smallrye.graphql.client.impl.SmallRyeGraphQLClientMessages;
 import io.smallrye.graphql.client.typesafe.api.ErrorOr;
 import io.smallrye.graphql.client.typesafe.api.TypesafeResponse;
 import io.smallrye.mutiny.Multi;
@@ -568,11 +567,10 @@ public class TypeInfo {
         return ((Class<?>) this.type).getAnnotation(type);
     }
 
-    public TypeInfo subtype(String typename) {
+    public Optional<TypeInfo> subtype(String typename) {
         return subtypes()
                 .filter(c -> c.getGraphQlTypeName().equals(typename))
-                .findAny()
-                .orElseThrow(() -> SmallRyeGraphQLClientMessages.msg.cannotInstantiateDomainObject(typename, null));
+                .findAny();
     }
 
     public Stream<TypeInfo> subtypes() {

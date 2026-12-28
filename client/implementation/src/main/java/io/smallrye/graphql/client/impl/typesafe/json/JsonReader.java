@@ -31,23 +31,30 @@ import tools.jackson.databind.node.ObjectNode;
 
 public class JsonReader extends Reader<JsonNode> {
     public static Object readJson(String description, TypeInfo type, JsonNode value, FieldInfo field) {
-        return readJson(new Location(type, description), type, value, field);
+        return readJson(description, type, value, field, false);
     }
 
-    public static Object readJsonTypesafeResponse(String description, TypeInfo type, JsonNode value, FieldInfo field) {
-        return readJsonTypesafeResponse(new Location(type, description), type, value, field);
+    public static Object readJson(String description, TypeInfo type, JsonNode value, FieldInfo field,
+            boolean ignoreUnknownSubtypes) {
+        return readJson(new Location(type, description), type, value, field, ignoreUnknownSubtypes);
     }
 
-    static Object readJson(Location location, TypeInfo type, JsonNode value, FieldInfo field) {
-        return new JsonReader(type, location, value, field).read();
+    public static Object readJsonTypesafeResponse(String description, TypeInfo type, JsonNode value, FieldInfo field,
+            boolean ignoreUnknownSubtypes) {
+        return new JsonReader(type, new Location(type, description), value, field, ignoreUnknownSubtypes)
+                .typesafeResponseRead();
     }
 
-    static Object readJsonTypesafeResponse(Location location, TypeInfo type, JsonNode value, FieldInfo field) {
-        return new JsonReader(type, location, value, field).typesafeResponseRead();
+    static Object readJson(Location location, TypeInfo type, JsonNode value, FieldInfo field,
+            boolean ignoreUnknownSubtypes) {
+        return new JsonReader(type, location, value, field, ignoreUnknownSubtypes).read();
     }
 
-    private JsonReader(TypeInfo type, Location location, JsonNode value, FieldInfo field) {
+    private final boolean ignoreUnknownSubtypes;
+
+    private JsonReader(TypeInfo type, Location location, JsonNode value, FieldInfo field, boolean ignoreUnknownSubtypes) {
         super(type, location, value, field);
+        this.ignoreUnknownSubtypes = ignoreUnknownSubtypes;
     }
 
     private static final Logger log = Logger.getLogger(JsonReader.class);
@@ -55,9 +62,9 @@ public class JsonReader extends Reader<JsonNode> {
     @Override
     Object read() {
         if (type.isOptional())
-            return Optional.ofNullable(readJson(location, type.getItemType(), value, field));
+            return Optional.ofNullable(readJson(location, type.getItemType(), value, field, ignoreUnknownSubtypes));
         if (type.isAsync()) {
-            return readJson(location, type.getItemType(), value, field);
+            return readJson(location, type.getItemType(), value, field, ignoreUnknownSubtypes);
         }
         if (type.isErrorOr())
             return readErrorOr();
@@ -113,13 +120,13 @@ public class JsonReader extends Reader<JsonNode> {
     private TypesafeResponse<Object> readTypesafeResponse() {
         if (isListOfErrors(value))
             return TypesafeResponse.ofErrors(readGraphQlClientErrors());
-        return TypesafeResponse.of(readJson(location, type.getItemType(), value, field));
+        return TypesafeResponse.of(readJson(location, type.getItemType(), value, field, ignoreUnknownSubtypes));
     }
 
     private ErrorOr<Object> readErrorOr() {
         if (isListOfErrors(value))
             return ErrorOr.ofErrors(readGraphQlClientErrors());
-        return ErrorOr.of(readJson(location, type.getItemType(), value, field));
+        return ErrorOr.of(readJson(location, type.getItemType(), value, field, ignoreUnknownSubtypes));
     }
 
     private List<GraphQLError> readGraphQlClientErrors() {
@@ -145,16 +152,16 @@ public class JsonReader extends Reader<JsonNode> {
         switch (value.getNodeType()) {
             case ARRAY: {
                 if (!type.isMap() && type.isCollection()) {
-                    return new JsonArrayReader(type, location, (ArrayNode) value, field);
+                    return new JsonArrayReader(type, location, (ArrayNode) value, field, ignoreUnknownSubtypes);
                 } else if (type.isMap()) {
-                    return new JsonMapReader(type, location, (ArrayNode) value, field);
+                    return new JsonMapReader(type, location, (ArrayNode) value, field, ignoreUnknownSubtypes);
                 } else {
                     throw new InvalidResponseException(
                             "invalid " + type.getTypeName() + " value for " + location.getDescription() + ": " + value);
                 }
             }
             case OBJECT:
-                return new JsonObjectReader(type, location, (ObjectNode) value, field);
+                return new JsonObjectReader(type, location, (ObjectNode) value, field, ignoreUnknownSubtypes);
             case STRING:
                 return new JsonStringReader(type, location, value, field);
             case NUMBER:

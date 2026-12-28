@@ -56,6 +56,7 @@ public class VertxTypesafeGraphQLClientBuilder implements TypesafeGraphQLClientB
     private WebSocketClientOptions webSocketClientOptions;
     private Integer websocketInitializationTimeout;
     private Boolean allowUnexpectedResponseFields;
+    private Boolean ignoreUnknownSubtypes;
     private ClientModels clientModels;
 
     public VertxTypesafeGraphQLClientBuilder() {
@@ -157,6 +158,12 @@ public class VertxTypesafeGraphQLClientBuilder implements TypesafeGraphQLClientB
     }
 
     @Override
+    public TypesafeGraphQLClientBuilder ignoreUnknownSubtypes(boolean value) {
+        this.ignoreUnknownSubtypes = value;
+        return this;
+    }
+
+    @Override
     public VertxTypesafeGraphQLClientBuilder websocketInitializationTimeout(Integer timeoutInMilliseconds) {
         this.websocketInitializationTimeout = timeoutInMilliseconds;
         return this;
@@ -198,6 +205,9 @@ public class VertxTypesafeGraphQLClientBuilder implements TypesafeGraphQLClientB
         if (allowUnexpectedResponseFields == null) {
             allowUnexpectedResponseFields = false;
         }
+        if (ignoreUnknownSubtypes == null) {
+            ignoreUnknownSubtypes = false;
+        }
         if (dynamicHeaders == null) {
             dynamicHeaders = new HashMap<>();
         }
@@ -212,7 +222,8 @@ public class VertxTypesafeGraphQLClientBuilder implements TypesafeGraphQLClientB
                 endpoint,
                 websocketUrl, executeSingleOperationsOverWebsocket, httpClient, webClient, webSocketClient, subprotocols,
                 websocketInitializationTimeout,
-                allowUnexpectedResponseFields);
+                allowUnexpectedResponseFields,
+                ignoreUnknownSubtypes);
 
         return apiClass.cast(Proxy.newProxyInstance(getClassLoader(apiClass), new Class<?>[] { apiClass },
                 (proxy, method, args) -> invoke(graphQLClient, method, args)));
@@ -295,6 +306,9 @@ public class VertxTypesafeGraphQLClientBuilder implements TypesafeGraphQLClientB
         }
         if (allowUnexpectedResponseFields == null && configuration.getAllowUnexpectedResponseFields() != null) {
             this.allowUnexpectedResponseFields = configuration.getAllowUnexpectedResponseFields();
+        }
+        if (ignoreUnknownSubtypes == null && configuration.getIgnoreUnknownSubtypes() != null) {
+            this.ignoreUnknownSubtypes = configuration.getIgnoreUnknownSubtypes();
         }
 
         if (configuration.getWebsocketSubprotocols() != null) {
