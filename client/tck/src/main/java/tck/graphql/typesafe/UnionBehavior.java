@@ -11,13 +11,16 @@ import java.util.Set;
 import jakarta.json.bind.annotation.JsonbSubtype;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
 
+import org.eclipse.microprofile.graphql.NonNull;
 import org.eclipse.microprofile.graphql.Type;
 import org.junit.jupiter.api.Test;
 
 import io.smallrye.graphql.api.Union;
+import io.smallrye.graphql.client.InvalidResponseException;
 import io.smallrye.graphql.client.typesafe.api.ErrorOr;
 import io.smallrye.graphql.client.typesafe.api.GraphQLClientApi;
 import io.smallrye.graphql.client.typesafe.api.TypesafeResponse;
+import io.smallrye.mutiny.Uni;
 
 class UnionBehavior {
     private final TypesafeGraphQLClientFixture fixture = TypesafeGraphQLClientFixture.load();
@@ -180,6 +183,11 @@ class UnionBehavior {
         List<SuperHeroResponse> members;
     }
 
+    static class StrictTeam {
+        @NonNull
+        SuperHeroResponse leader;
+    }
+
     @GraphQLClientApi
     interface UnknownSubtypeApi {
         SuperHeroResponse find();
@@ -202,9 +210,13 @@ class UnionBehavior {
 
         List<ErrorOr<SuperHeroResponse>> errorOrList();
 
+        List<Uni<SuperHeroResponse>> uniList();
+
         Map<String, SuperHeroResponse> map();
 
         Team team();
+
+        StrictTeam strictTeam();
     }
 
     private UnknownSubtypeApi ignoringApi() {
@@ -362,5 +374,45 @@ class UnionBehavior {
         then(response.leader).isNull();
         then(response.members).hasSize(1);
         thenSpiderMan(response.members.get(0));
+    }
+
+    @Test
+    void shouldLeaveUnknownSubtypeOutOfListOfUni() {
+        fixture.returnsData("'uniList':[" + UNKNOWN + "]");
+
+        then(ignoringApi().uniList()).isEmpty();
+    }
+
+    @Test
+    void shouldIgnoreUnknownSubtypeInNonNullField() {
+        fixture.returnsData("'strictTeam':{'leader':" + UNKNOWN + "}");
+
+        then(ignoringApi().strictTeam().leader).isNull();
+    }
+
+    @Test
+    void shouldFailOnMissingTypename() {
+        fixture.returnsData("'find':{'name':'Spider-Man'}");
+
+        thenMissingTypename(catchThrowable(fixture.build(UnknownSubtypeApi.class)::find));
+    }
+
+    @Test
+    void shouldFailOnMissingTypenameWhenIgnoringUnknownSubtypes() {
+        fixture.returnsData("'list':[{'name':'Spider-Man'}]");
+
+        thenMissingTypename(catchThrowable(ignoringApi()::list));
+    }
+
+    @Test
+    void shouldFailOnNullTypenameWhenIgnoringUnknownSubtypes() {
+        fixture.returnsData("'find':{'__typename':null}");
+
+        thenMissingTypename(catchThrowable(ignoringApi()::find));
+    }
+
+    private static void thenMissingTypename(Throwable throwable) {
+        then(throwable).isInstanceOf(InvalidResponseException.class)
+                .hasMessageStartingWith("missing __typename for ");
     }
 }

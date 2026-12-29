@@ -27,17 +27,25 @@ class JsonObjectReader extends Reader<ObjectNode> {
 
     /**
      * Is this value an object of a union or interface type, but with a <code>__typename</code> that is not declared there?
+     * A missing <code>__typename</code> is not an unknown subtype, but an invalid response.
      */
     static boolean isUnknownSubtype(TypeInfo type, JsonNode value) {
-        while (type.isOptional() || type.isErrorOr())
-            type = type.getItemType();
+        type = unwrap(type);
         if (!value.isObject() || !(type.isUnion() || type.isInterface()) || type.isCollection() || type.isMap())
             return false;
         JsonNode typename = value.get("__typename");
-        if (typename == null || type.subtype(typename.asText()).isPresent())
-            return false;
-        log.debugf("ignoring %s: it is not a known subtype of %s", typename.asText(), type.getTypeName());
-        return true;
+        return typename != null && !typename.isNull() && type.subtype(typename.asText()).isEmpty();
+    }
+
+    static void logIgnored(TypeInfo type, JsonNode value) {
+        log.debugf("ignoring %s: it is not a known subtype of %s", value.get("__typename").asText(),
+                unwrap(type).getTypeName());
+    }
+
+    private static TypeInfo unwrap(TypeInfo type) {
+        while (type.isOptional() || type.isErrorOr() || type.isAsync())
+            type = type.getItemType();
+        return type;
     }
 
     @Override
@@ -50,9 +58,14 @@ class JsonObjectReader extends Reader<ObjectNode> {
 
     private Object readObject() {
         if (type.isUnion() || type.isInterface()) {
-            if (ignoreUnknownSubtypes && isUnknownSubtype(type, value))
+            JsonNode typenameNode = value.get("__typename");
+            if (typenameNode == null || typenameNode.isNull())
+                throw new InvalidResponseException("missing __typename for " + location);
+            if (ignoreUnknownSubtypes && isUnknownSubtype(type, value)) {
+                logIgnored(type, value);
                 return null;
-            String typename = value.get("__typename").asText();
+            }
+            String typename = typenameNode.asText();
             var subtype = type.subtype(typename)
                     .orElseThrow(() -> SmallRyeGraphQLClientMessages.msg.unknownSubtype(typename, type.getTypeName()));
             var instance = subtype.newInstance(new Object[0]);
