@@ -247,9 +247,10 @@ class VertxTypesafeGraphQLClientProxy {
                     }
                 })
                 .onItem().transform(data -> {
-                    Object object = new ResultBuilder(method, data, allowUnexpectedResponseFields, ignoreUnknownSubtypes)
-                            .read();
-                    if (object != null) {
+                    ResultBuilder resultBuilder = new ResultBuilder(method, data, allowUnexpectedResponseFields,
+                            ignoreUnknownSubtypes);
+                    Object object = resultBuilder.read();
+                    if (object != null || resultBuilder.isIgnored()) {
                         return object;
                     } else {
                         throw new InvalidResponseException(
@@ -272,16 +273,21 @@ class VertxTypesafeGraphQLClientProxy {
                 .onCancellation().invoke(() -> {
                     handlerRef.get().cancelMulti(operationId.get());
                 })
-                .onItem().transform(data -> {
-                    Object object = new ResultBuilder(method, data, allowUnexpectedResponseFields, ignoreUnknownSubtypes)
-                            .read();
-                    if (object != null) {
-                        return object;
+                .onItem().<Optional<Object>> transform(data -> {
+                    ResultBuilder resultBuilder = new ResultBuilder(method, data, allowUnexpectedResponseFields,
+                            ignoreUnknownSubtypes);
+                    Object object = resultBuilder.read();
+                    if (resultBuilder.isIgnored()) {
+                        return Optional.empty(); // skip only this event, and keep the subscription
+                    } else if (object != null) {
+                        return Optional.of(object);
                     } else {
                         throw new InvalidResponseException(
                                 "Couldn't find neither data nor errors in the response: " + data);
                     }
-                });
+                })
+                .filter(Optional::isPresent)
+                .onItem().transform(Optional::get);
     }
 
     private Uni<WebSocketSubprotocolHandler> webSocketHandler() {

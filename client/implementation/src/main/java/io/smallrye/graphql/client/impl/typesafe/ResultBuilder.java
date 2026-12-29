@@ -32,6 +32,7 @@ public class ResultBuilder {
     private final String statusMessage;
     private final boolean ignoreUnknownSubtypes;
     private ObjectNode data;
+    private JsonNode value;
     private ObjectNode extensions;
     private Map<String, List<String>> transportMeta;
 
@@ -66,7 +67,7 @@ public class ResultBuilder {
         readErrors();
         if (data == null)
             return null;
-        JsonNode value = method.isSingle() ? data.get(method.getName()) : data;
+        value = method.isSingle() ? data.get(method.getName()) : data;
         Object result;
         if (method.getReturnType().isTypesafeResponse()) {
             extensions = readExtensions();
@@ -88,6 +89,13 @@ public class ResultBuilder {
                     ignoreUnknownSubtypes);
         }
         return result;
+    }
+
+    /**
+     * Was the complete result ignored, because it is an object of an unknown subtype? Only valid after {@link #read()}.
+     */
+    public boolean isIgnored() {
+        return ignoreUnknownSubtypes && value != null && JsonReader.isUnknownSubtype(method.getReturnType(), value);
     }
 
     private ObjectNode readData() {

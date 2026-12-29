@@ -176,8 +176,9 @@ SuperHeroApi api = TypesafeGraphQLClientBuilder.newBuilder()
 
 or with the config key `CLIENT_NAME/mp-graphql/ignoreUnknownSubtypes=true`.
 
-An object of an unknown type is left out of a `List`, `Set`, or array. Everywhere else, it is `null`, or empty for an
-`Optional`.
+An object of an unknown type is left out of a `List`, `Set`, or array. A subscription skips the event and continues with
+the next one. Everywhere else, the object is `null`, or empty for an `Optional`. This is also the case for a field
+annotated as `@NonNull`, so check for `null` there, too, if you use this option.
 
 Be aware that a wrong type name in your client also goes unnoticed with this option: the objects of that type are
 missing from the result. The client logs the ignored types on the `DEBUG` level.

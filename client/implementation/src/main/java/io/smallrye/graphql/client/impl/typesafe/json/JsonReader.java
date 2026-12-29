@@ -45,6 +45,13 @@ public class JsonReader extends Reader<JsonNode> {
                 .typesafeResponseRead();
     }
 
+    /**
+     * Is this value an object with a <code>__typename</code> that is not declared as a subtype of this union or interface?
+     */
+    public static boolean isUnknownSubtype(TypeInfo type, JsonNode value) {
+        return JsonObjectReader.isUnknownSubtype(type, value);
+    }
+
     static Object readJson(Location location, TypeInfo type, JsonNode value, FieldInfo field,
             boolean ignoreUnknownSubtypes) {
         return new JsonReader(type, location, value, field, ignoreUnknownSubtypes).read();

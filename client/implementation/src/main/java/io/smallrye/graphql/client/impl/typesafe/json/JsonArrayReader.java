@@ -35,8 +35,10 @@ class JsonArrayReader extends Reader<ArrayNode> {
         for (JsonNode item : value) {
             // also count the ignored items, so the location is the index in the response
             Location itemLocation = locationBuilder.nextLocation();
-            if (ignoreUnknownSubtypes && JsonObjectReader.isUnknownSubtype(getItemType(), item))
+            if (ignoreUnknownSubtypes && JsonObjectReader.isUnknownSubtype(getItemType(), item)) {
+                JsonObjectReader.logIgnored(getItemType(), item);
                 continue;
+            }
             items.add(readItem(itemLocation, item));
         }
         return items.stream().collect(collector());
