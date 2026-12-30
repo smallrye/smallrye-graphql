@@ -28,6 +28,7 @@ import io.smallrye.graphql.api.Namespace;
 import io.smallrye.graphql.api.Subscription;
 import io.smallrye.graphql.client.core.OperationType;
 import io.smallrye.graphql.client.model.MethodKey;
+import io.smallrye.graphql.client.typesafe.api.ConstantParameter;
 import io.smallrye.graphql.client.typesafe.api.Multiple;
 
 public class MethodInvocation implements NamedElement {
@@ -143,6 +144,12 @@ public class MethodInvocation implements NamedElement {
                 .filter(parameterInfo -> parameterInfo
                         .getNestedParameterNames()
                         .anyMatch(path::equals))
+                .collect(toList());
+    }
+
+    public List<ConstantParameterInfo> constantParameters() {
+        return Stream.of(method.getAnnotationsByType(ConstantParameter.class))
+                .map(ConstantParameterInfo::new)
                 .collect(toList());
     }
 

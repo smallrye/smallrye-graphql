@@ -1,5 +1,7 @@
 package io.smallrye.graphql.client.modelbuilder.helper;
 
+import static io.smallrye.graphql.client.modelbuilder.Annotations.CONSTANT_PARAMETER;
+import static io.smallrye.graphql.client.modelbuilder.Annotations.CONSTANT_PARAMETERS;
 import static io.smallrye.graphql.client.modelbuilder.Annotations.MULTIPLE;
 import static io.smallrye.graphql.client.modelbuilder.Annotations.MUTATION;
 import static io.smallrye.graphql.client.modelbuilder.Annotations.NAME;
@@ -10,6 +12,7 @@ import static io.smallrye.graphql.client.modelbuilder.ScanningContext.getIndex;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -36,6 +39,8 @@ import io.smallrye.graphql.client.model.MethodKey;
 public class OperationModel implements NamedElement {
     private final MethodInfo method;
     private final List<ParameterModel> parameters;
+    private final List<ConstantParameterModel> constantParameters;
+    private final Set<ConstantParameterModel> usedConstantParameters = new HashSet<>();
     private final Stack<String> typeStack = new Stack<>();
     private final Stack<String> expressionStack = new Stack<>();
     private final Set<String> fieldPaths = new HashSet<>();
@@ -52,6 +57,7 @@ public class OperationModel implements NamedElement {
     OperationModel(MethodInfo method) {
         this.method = method;
         this.parameters = method.parameters().stream().map(ParameterModel::of).collect(Collectors.toList());
+        this.constantParameters = readConstantParameters(method);
         this.directives = DirectiveHelper.resolveDirectives(method.annotations().stream(),
                 getDirectiveLocation(), AnnotationTarget.Kind.METHOD)
                 .map(DirectiveInstance::of)
@@ -151,12 +157,7 @@ public class OperationModel implements NamedElement {
 
         String path = nestedExpressionPrefix() + field.getRawName();
         fieldPaths.add(path);
-        List<ParameterModel> nestedParameters = nestedParameters(path);
-        if (!nestedParameters.isEmpty()) {
-            expression.append(nestedParameters.stream()
-                    .map(this::bind)
-                    .collect(joining(", ", "(", ")")));
-        }
+        expression.append(arguments(path, nestedParameters(path)));
 
         expressionStack.push(path);
         expression.append(fields(type)); // appends the empty string, if the type is scalar, etc.
@@ -188,6 +189,66 @@ public class OperationModel implements NamedElement {
      */
     public String bind(ParameterModel parameter) {
         return parameter.getName() + ": $" + parameter.getRawName();
+    }
+
+    /**
+     * Generates the arguments of a field: the bound parameters and the constant parameters.
+     *
+     * @param path The path of the field; empty for the operation itself.
+     * @param parameters The parameters to bind to this field.
+     * @return The arguments in parentheses, or an empty string if there are none.
+     * @throws IllegalStateException If a constant parameter sets an argument that is already set.
+     */
+    public String arguments(String path, List<ParameterModel> parameters) {
+        List<String> arguments = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        for (ParameterModel parameter : parameters) {
+            arguments.add(bind(parameter));
+            names.add(parameter.getName());
+        }
+        for (ConstantParameterModel constant : constantParameters) {
+            if (!constant.getPath().equals(path)) {
+                continue;
+            }
+            if (!names.add(constant.getName())) {
+                throw new IllegalStateException("The @ConstantParameter '" + constant.getFullName() + "' of "
+                        + describeMethod() + " sets an argument that is already set");
+            }
+            arguments.add(constant.getName() + ": " + constant.getValue());
+            usedConstantParameters.add(constant);
+        }
+        return arguments.isEmpty() ? "" : "(" + String.join(", ", arguments) + ")";
+    }
+
+    /**
+     * Checks that all constant parameters are part of the query. Otherwise, e.g. a typo in the path would silently return a
+     * different result. Only valid after all fields have been generated.
+     *
+     * @throws IllegalStateException If a constant parameter doesn't belong to any field.
+     */
+    public void checkAllConstantParametersUsed() {
+        for (ConstantParameterModel constant : constantParameters) {
+            if (!usedConstantParameters.contains(constant)) {
+                throw new IllegalStateException("The @ConstantParameter '" + constant.getFullName() + "' of "
+                        + describeMethod() + " doesn't belong to any field in the query");
+            }
+        }
+    }
+
+    private String describeMethod() {
+        return method.declaringClass().name() + "#" + method.name();
+    }
+
+    // the annotation itself may not be part of the index, so we can't use MethodInfo#annotationsWithRepeatable
+    private static List<ConstantParameterModel> readConstantParameters(MethodInfo method) {
+        List<AnnotationInstance> annotations = new ArrayList<>();
+        if (method.hasDeclaredAnnotation(CONSTANT_PARAMETER)) {
+            annotations.add(method.declaredAnnotation(CONSTANT_PARAMETER));
+        }
+        if (method.hasDeclaredAnnotation(CONSTANT_PARAMETERS)) {
+            annotations.addAll(List.of(method.declaredAnnotation(CONSTANT_PARAMETERS).value().asNestedArray()));
+        }
+        return annotations.stream().map(ConstantParameterModel::new).collect(toList());
     }
 
     /**

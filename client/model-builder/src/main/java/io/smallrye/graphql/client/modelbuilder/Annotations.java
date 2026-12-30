@@ -551,6 +551,10 @@ public class Annotations {
 
     public static final DotName NESTED_PARAMETER = DotName
             .createSimple("io.smallrye.graphql.client.typesafe.api.NestedParameter");
+    public static final DotName CONSTANT_PARAMETER = DotName
+            .createSimple("io.smallrye.graphql.client.typesafe.api.ConstantParameter");
+    public static final DotName CONSTANT_PARAMETERS = DotName
+            .createSimple("io.smallrye.graphql.client.typesafe.api.ConstantParameters");
 
     public static final DotName ENUM = DotName.createSimple("org.eclipse.microprofile.graphql.Enum");
     public static final DotName ID = DotName.createSimple("org.eclipse.microprofile.graphql.Id");
