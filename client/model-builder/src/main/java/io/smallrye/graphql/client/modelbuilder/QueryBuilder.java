@@ -69,6 +69,8 @@ public class QueryBuilder {
 
         request.append(" }".repeat(method.getNamespaces().size()));
 
+        method.checkNestedParameterPaths();
+
         return request.toString();
     }
 }

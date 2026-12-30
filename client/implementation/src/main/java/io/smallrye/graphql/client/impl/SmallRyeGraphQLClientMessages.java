@@ -59,4 +59,7 @@ public interface SmallRyeGraphQLClientMessages {
     @Message(id = 35013, value = "Cannot instantiate %s: it is not declared as a @JsonbSubtype of %s")
     RuntimeException unknownSubtype(String typename, String parentType);
 
+    @Message(id = 35014, value = "The path '%s' in the @NestedParameter annotation of %s doesn't match any field in the query")
+    IllegalStateException unknownNestedParameterPath(String path, String parameter);
+
 }

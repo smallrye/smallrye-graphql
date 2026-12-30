@@ -141,7 +141,9 @@ interface TeamsApi {
 ```
 
 The value of the `@NestedParameter` annotation is the dot-delimited path
-to the nested field/method that the value should be added to.
+to the nested field/method that the value should be added to. It uses the
+names of the Java fields, also if they are renamed with `@Name`. The client
+throws an exception if a path doesn't match any field.
 
 Example of server code
 ```java

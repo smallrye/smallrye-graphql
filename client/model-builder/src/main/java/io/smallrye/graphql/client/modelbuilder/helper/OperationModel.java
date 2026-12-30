@@ -11,8 +11,10 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.Stack;
 import java.util.stream.Collectors;
 
@@ -36,6 +38,7 @@ public class OperationModel implements NamedElement {
     private final List<ParameterModel> parameters;
     private final Stack<String> typeStack = new Stack<>();
     private final Stack<String> expressionStack = new Stack<>();
+    private final Set<String> fieldPaths = new HashSet<>();
     private Stack<TypeModel> rawParametrizedTypes = new Stack<>();
     private final List<DirectiveInstance> directives;
     private final String operationName;
@@ -147,6 +150,7 @@ public class OperationModel implements NamedElement {
         }
 
         String path = nestedExpressionPrefix() + field.getRawName();
+        fieldPaths.add(path);
         List<ParameterModel> nestedParameters = nestedParameters(path);
         if (!nestedParameters.isEmpty()) {
             expression.append(nestedParameters.stream()
@@ -315,6 +319,25 @@ public class OperationModel implements NamedElement {
                         .getNestedParameterNames()
                         .anyMatch(path::equals))
                 .collect(toList());
+    }
+
+    /**
+     * Checks that all paths of the nested parameters match a field. Otherwise, a typo in one of the paths of a parameter would
+     * go unnoticed. Only valid after all fields have been generated.
+     *
+     * @throws IllegalStateException If a path doesn't match any field.
+     */
+    public void checkNestedParameterPaths() {
+        parameters.stream()
+                .filter(ParameterModel::isNestedParameter)
+                .forEach(parameter -> parameter.getNestedParameterNames()
+                        .filter(path -> !fieldPaths.contains(path))
+                        .findFirst()
+                        .ifPresent(path -> {
+                            throw new IllegalStateException("The path '" + path + "' in the @NestedParameter annotation of "
+                                    + "parameter '" + parameter.getRawName() + "' in " + method.declaringClass().name() + "#"
+                                    + method.name() + " doesn't match any field in the query");
+                        }));
     }
 
     /**
