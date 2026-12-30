@@ -50,11 +50,7 @@ public class QueryBuilder {
         if (method.isSingle()) {
             request.append(" { ");
             request.append(method.getName());
-            if (method.hasRootParameters()) {
-                request.append(method.rootParameters().stream()
-                        .map(method::bind)
-                        .collect(joining(", ", "(", ")")));
-            }
+            request.append(method.arguments("", method.rootParameters()));
 
             if (method.hasDirectives()) {
                 request.append(method.getDirectives().stream().map(DirectiveInstance::buildDirective).collect(joining()));
@@ -70,6 +66,7 @@ public class QueryBuilder {
         request.append(" }".repeat(method.getNamespaces().size()));
 
         method.checkNestedParameterPaths();
+        method.checkAllConstantParametersUsed();
 
         return request.toString();
     }

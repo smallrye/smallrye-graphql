@@ -62,4 +62,10 @@ public interface SmallRyeGraphQLClientMessages {
     @Message(id = 35014, value = "The path '%s' in the @NestedParameter annotation of %s doesn't match any field in the query")
     IllegalStateException unknownNestedParameterPath(String path, String parameter);
 
+    @Message(id = 35015, value = "The @ConstantParameter '%s' of %s doesn't belong to any field in the query")
+    IllegalStateException unusedConstantParameter(String name, String method);
+
+    @Message(id = 35016, value = "The @ConstantParameter '%s' of %s sets an argument that is already set")
+    IllegalStateException duplicateConstantParameter(String name, String method);
+
 }

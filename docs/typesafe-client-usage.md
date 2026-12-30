@@ -200,6 +200,41 @@ public interface ApiClient {
 }
 ```
 
+### ConstantParameter
+
+If an argument always has the same value, set it with `@ConstantParameter` on the method, so the callers don't have to
+pass it, e.g.:
+
+``` java
+@GraphQLClientApi
+interface TeamsApi {
+    @ConstantParameter(name = "members.active", value = "true")
+    @ConstantParameter(name = "members.roles", value = "[LEADER, SIDEKICK]")
+    Team team(String name);
+}
+```
+
+The query looks like this:
+
+``` graphql
+query team($name: String) {
+    team(name: $name) {
+        members(active: true, roles: [LEADER, SIDEKICK]) {
+            name
+        }
+    }
+}
+```
+
+The `name` is the dot-delimited path to the nested field, as for `@NestedParameter`, followed by the name of the
+argument. Without a dot, it is an argument of the operation itself.
+
+The `value` is a GraphQL literal that is written into the query as it is, so a string needs its own quotes:
+`value = "\"Earth\""`.
+
+You can use `@ConstantParameter` and `@NestedParameter` for different arguments of the same field. The client throws an
+exception if an argument is set twice, or if the path doesn't match any field.
+
 ## Namespaces
 
 There are several ways to work with namespaces in a type-safe client:
