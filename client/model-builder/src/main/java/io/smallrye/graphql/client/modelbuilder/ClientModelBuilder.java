@@ -68,10 +68,12 @@ public class ClientModelBuilder {
             ClassInfo apiClass = graphQLApiAnnotation.target().asClass();
             List<MethodInfo> methods = getAllMethodsIncludingFromSuperClasses(apiClass);
             methods.forEach(method -> {
-                String query = new QueryBuilder(method).build();
-                LOG.debugf("[%s] – Query created: %s", apiClass.name().toString(), query);
-                operationMap.getOperationMap()
-                        .putIfAbsent(OperationModel.of(method).getMethodKey(), query);
+                // the methods of the class itself come first, so a method that it overrides is not built at all
+                operationMap.getOperationMap().computeIfAbsent(OperationModel.of(method).getMethodKey(), key -> {
+                    String query = new QueryBuilder(method).build();
+                    LOG.debugf("[%s] – Query created: %s", apiClass.name().toString(), query);
+                    return query;
+                });
             });
             clientModelMap.put(
                     (graphQLApiAnnotation.value("configKey") == null) ? apiClass.name().toString()

@@ -3,7 +3,9 @@ package io.smallrye.graphql.client.impl.typesafe;
 import static java.util.stream.Collectors.joining;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Stack;
 
 import io.smallrye.graphql.client.impl.SmallRyeGraphQLClientMessages;
@@ -17,6 +19,7 @@ public class QueryBuilder {
     private final MethodInvocation method;
     private final Stack<String> typeStack = new Stack<>();
     private final Stack<String> expressionStack = new Stack<>();
+    private final Set<String> fieldPaths = new HashSet<>();
 
     public QueryBuilder(MethodInvocation method) {
         this.method = method;
@@ -53,6 +56,8 @@ public class QueryBuilder {
 
         request.append(" }".repeat(method.getNamespaces().size()));
 
+        checkNestedParameterPaths();
+
         return request.toString();
     }
 
@@ -62,6 +67,18 @@ public class QueryBuilder {
 
     private String bind(ParameterInfo parameter) {
         return parameter.getName() + ": $" + parameter.getRawName();
+    }
+
+    /** Otherwise, a typo in one of the paths of a parameter would go unnoticed */
+    private void checkNestedParameterPaths() {
+        method.valueParameters()
+                .filter(ParameterInfo::isNestedParameter)
+                .forEach(parameter -> parameter.getNestedParameterNames()
+                        .filter(path -> !fieldPaths.contains(path))
+                        .findFirst()
+                        .ifPresent(path -> {
+                            throw SmallRyeGraphQLClientMessages.msg.unknownNestedParameterPath(path, parameter.toString());
+                        }));
     }
 
     private String fields(TypeInfo type) {
@@ -114,6 +131,7 @@ public class QueryBuilder {
         expression.append(field.getName());
 
         String path = nestedExpressionPrefix() + field.getRawName();
+        fieldPaths.add(path);
         List<ParameterInfo> nestedParameters = method.nestedParameters(path);
         if (!nestedParameters.isEmpty())
             expression.append(nestedParameters.stream()

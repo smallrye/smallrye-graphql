@@ -35,6 +35,8 @@ import java.lang.annotation.Target;
  * <p>
  * The value is an array, so the same parameter value can be used for multiple destinations,
  * e.g. for {@link Multiple} requests.
+ * <p>
+ * The path uses the names of the Java fields. The client throws an exception if a path doesn't match any field.
  */
 @Retention(RUNTIME)
 @Target(PARAMETER)
