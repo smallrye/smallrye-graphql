@@ -10,6 +10,7 @@ import static java.util.stream.Collectors.toList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.MethodParameterInfo;
 
 import io.smallrye.graphql.client.modelbuilder.Annotations;
@@ -99,6 +100,16 @@ public class ParameterModel implements NamedElement {
         return getRawName();
     }
 
+    void validateName(String method) {
+        NameValidator.validate(parameter.annotation(NAME), "parameter '" + getRawName() + "' in " + method);
+    }
+
+    private static String validTypeName(TypeModel type) {
+        AnnotationInstance name = type.getClassAnnotation(NAME).orElseThrow();
+        NameValidator.validate(name, type.getName());
+        return name.value().asString();
+    }
+
     public String getRawName() {
         String rawName = parameter.name();
         return (rawName != null) ? rawName : PARAMETER_NAME_PLACEHOLDER + parameter.position();
@@ -141,7 +152,7 @@ public class ParameterModel implements NamedElement {
                 }
             }
             if (type.hasClassAnnotation(NAME)) {
-                return type.getClassAnnotation(NAME).orElseThrow().value().asString();
+                return validTypeName(type);
             }
         }
         if (Scalars.isScalar(type.getName())) {
@@ -204,7 +215,7 @@ public class ParameterModel implements NamedElement {
                 }
             }
             if (type.hasClassAnnotation(NAME)) {
-                return type.getClassAnnotation(NAME).orElseThrow().value().asString() + optionalExclamationMark(type);
+                return validTypeName(type) + optionalExclamationMark(type);
             }
         }
 

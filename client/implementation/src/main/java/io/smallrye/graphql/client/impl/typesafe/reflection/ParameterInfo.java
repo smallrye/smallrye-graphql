@@ -60,8 +60,11 @@ public class ParameterInfo implements NamedElement {
                 return value;
             }
         }
-        if (type.isAnnotated(Name.class))
-            return type.getAnnotation(Name.class).value();
+        if (type.isAnnotated(Name.class)) {
+            Name name = type.getAnnotation(Name.class);
+            NameValidator.validate(name, type);
+            return name.value();
+        }
         // Only because of the switch works with *java.lang.Date* which is *DateTime*
         if (type.getTypeName().equals("java.sql.Date")) {
             return "Date";
@@ -159,6 +162,10 @@ public class ParameterInfo implements NamedElement {
 
     public <A extends Annotation> A[] getAnnotations(Class<A> type) {
         return parameter.getAnnotationsByType(type);
+    }
+
+    void validateName() {
+        NameValidator.validate(parameter.getAnnotation(Name.class), this);
     }
 
     public boolean isHeaderParameter() {

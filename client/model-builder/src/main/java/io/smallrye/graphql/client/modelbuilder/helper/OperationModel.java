@@ -12,6 +12,7 @@ import static io.smallrye.graphql.client.modelbuilder.ScanningContext.getIndex;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -140,6 +141,7 @@ public class OperationModel implements NamedElement {
      * @return The GraphQL representation of the field.
      */
     public String field(FieldModel field) {
+        field.validateName();
         TypeModel type = field.getType();
 
         fieldNeedsParsson(field.getType());
@@ -233,6 +235,22 @@ public class OperationModel implements NamedElement {
                         + describeMethod() + " doesn't belong to any field in the query");
             }
         }
+    }
+
+    /**
+     * Checks the {@link org.eclipse.microprofile.graphql.Name} annotations on the interface, the method, and the
+     * parameters that are part of the query.
+     */
+    public void validateNames() {
+        // a static method is not an operation, but it can provide the value of a header, and then @Name is the header name
+        if (Modifier.isStatic(method.flags())) {
+            return;
+        }
+        if (!namespaces.isEmpty()) {
+            NameValidator.validate(method.declaringClass().declaredAnnotation(NAME), method.declaringClass().name().toString());
+        }
+        NameValidator.validate(getMethodAnnotation(NAME).orElse(null), describeMethod());
+        valueParameters().forEach(parameter -> parameter.validateName(describeMethod()));
     }
 
     private String describeMethod() {
