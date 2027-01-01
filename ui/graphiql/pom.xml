@@ -17,7 +17,7 @@
         <path.graphiql>graphql-ui</path.graphiql>
         <react.version>19.3.1</react.version>
         <graphiql.version>6.1.0</graphiql.version>
-        <graphql-js.version>17.1.0</graphql-js.version>
+        <graphql-js.version>17.2.0</graphql-js.version>
         <graphql-ws.version>6.4.3</graphql-ws.version>
         <version.esbuild-java>2.1.5</version.esbuild-java>
         <version.exec-maven-plugin>3.8.0</version.exec-maven-plugin>
@@ -505,7 +505,7 @@
                     <dependency>
                         <groupId>org.mvnpm</groupId>
                         <artifactId>graphql</artifactId>
-                        <version>17.1.0</version>
+                        <version>17.2.0</version>
                     </dependency>
                     <dependency>
                         <groupId>org.mvnpm</groupId>
