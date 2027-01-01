@@ -147,6 +147,14 @@ public class MethodInvocation implements NamedElement {
                 .collect(toList());
     }
 
+    /** Checks the {@link Name} annotations on the interface, the method, and the parameters that are part of the query */
+    public void validateNames() {
+        if (!namespaces.isEmpty())
+            NameValidator.validate(method.getDeclaringClass().getAnnotation(Name.class), type);
+        NameValidator.validate(method.getAnnotation(Name.class), this);
+        valueParameters().forEach(ParameterInfo::validateName);
+    }
+
     public List<ConstantParameterInfo> constantParameters() {
         return Stream.of(method.getAnnotationsByType(ConstantParameter.class))
                 .map(ConstantParameterInfo::new)

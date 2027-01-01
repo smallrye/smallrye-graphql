@@ -68,4 +68,7 @@ public interface SmallRyeGraphQLClientMessages {
     @Message(id = 35016, value = "The @ConstantParameter '%s' of %s sets an argument that is already set")
     IllegalStateException duplicateConstantParameter(String name, String method);
 
+    @Message(id = 35017, value = "The value '%s' in the @Name annotation of %s is not a valid GraphQL name")
+    IllegalStateException invalidName(String name, String element, @Cause Throwable cause);
+
 }

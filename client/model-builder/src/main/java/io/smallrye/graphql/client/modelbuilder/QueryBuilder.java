@@ -33,6 +33,8 @@ public class QueryBuilder {
      * @return The constructed GraphQL query string.
      */
     public String build() {
+        method.validateNames();
+
         StringBuilder request = new StringBuilder(method.getOperationTypeAsString());
         request.append(" ");
         request.append(method.getOperationName());

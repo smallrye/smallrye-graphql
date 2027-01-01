@@ -137,6 +137,11 @@ public class FieldModel implements NamedElement {
         return directives;
     }
 
+    void validateName() {
+        NameValidator.validate(field.annotation(NAME),
+                "field '" + getRawName() + "' in " + field.declaringClass().name());
+    }
+
     FieldInfo getFieldInfo() {
         return field;
     }

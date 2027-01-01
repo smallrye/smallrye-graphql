@@ -10,11 +10,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.Stack;
 
+import org.eclipse.microprofile.graphql.Name;
+
 import io.smallrye.graphql.client.impl.SmallRyeGraphQLClientMessages;
 import io.smallrye.graphql.client.impl.typesafe.json.JsonUtils;
 import io.smallrye.graphql.client.impl.typesafe.reflection.ConstantParameterInfo;
 import io.smallrye.graphql.client.impl.typesafe.reflection.FieldInfo;
 import io.smallrye.graphql.client.impl.typesafe.reflection.MethodInvocation;
+import io.smallrye.graphql.client.impl.typesafe.reflection.NameValidator;
 import io.smallrye.graphql.client.impl.typesafe.reflection.ParameterInfo;
 import io.smallrye.graphql.client.impl.typesafe.reflection.TypeInfo;
 
@@ -32,6 +35,8 @@ public class QueryBuilder {
     }
 
     public String build() {
+        method.validateNames();
+
         StringBuilder request = new StringBuilder(method.getOperationTypeAsString());
         request.append(" ");
         request.append(method.getOperationName());
@@ -155,6 +160,7 @@ public class QueryBuilder {
     }
 
     private String field(FieldInfo field) {
+        NameValidator.validate(field.getAnnotation(Name.class), field);
         TypeInfo type = field.getType();
         StringBuilder expression = new StringBuilder();
         field.getAlias().ifPresent(alias -> expression.append(alias).append(":"));

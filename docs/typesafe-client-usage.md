@@ -53,6 +53,11 @@ If the server defines a different field or parameter name, annotate it
 with `@Name`. If the server defines a different query name, annotate the
 method as, e.g., `@Query("findHeroesCurrentlyLocatedIn")`.
 
+The value of `@Name` has to be a valid GraphQL name, i.e. it can contain only letters, digits, and underscores, and it
+can't start with a digit. The client throws an exception for anything else, e.g. `@Name("members(active: true)")`; use
+[`@ConstantParameter`](#constantparameter) to set an argument. The names of [headers](typesafe-client-headers.md) are not
+restricted by this rule.
+
 By renaming methods, you can also define several variations of the same
 request but using different return types or parameters. E.g.:
 
