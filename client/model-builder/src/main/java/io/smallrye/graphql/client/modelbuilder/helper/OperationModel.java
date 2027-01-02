@@ -151,13 +151,13 @@ public class OperationModel implements NamedElement {
         field.getAlias().ifPresent(alias -> expression.append(alias).append(":"));
         expression.append(field.getName());
 
-        if (field.hasDirectives()) {
-            expression.append(field.getDirectives().stream().map(DirectiveInstance::buildDirective).collect(joining()));
-        }
-
         String path = nestedExpressionPrefix() + field.getRawName();
         fieldPaths.add(path);
         expression.append(arguments(path, nestedParameters(path)));
+
+        if (field.hasDirectives()) {
+            expression.append(field.getDirectives().stream().map(DirectiveInstance::buildDirective).collect(joining()));
+        }
 
         expressionStack.push(path);
         expression.append(fields(type)); // appends the empty string, if the type is scalar, etc.
